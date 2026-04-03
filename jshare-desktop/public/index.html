@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JShare – Desktop Client</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      margin: 0;
+      background: #f0f2f5;
+      color: #1a1a2e;
+    }
+    .app {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+    header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 1.5rem;
+      border-radius: 1rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    h1 { margin: 0; font-size: 1.8rem; }
+    .sub { opacity: 0.9; margin-top: 0.5rem; }
+    .status {
+      display: inline-block;
+      background: rgba(255,255,255,0.2);
+      padding: 0.25rem 0.75rem;
+      border-radius: 2rem;
+      font-size: 0.8rem;
+      margin-top: 0.5rem;
+    }
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .tab {
+      background: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 2rem;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .tab.active {
+      background: #667eea;
+      color: white;
+    }
+    .card {
+      background: white;
+      border-radius: 1rem;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+    .qr-container {
+      text-align: center;
+      background: #f8f9fa;
+      border-radius: 1rem;
+      padding: 1rem;
+    }
+    img.qr { max-width: 200px; margin: 0.5rem auto; }
+    .input-group { margin-bottom: 1rem; }
+    label { display: block; font-weight: 600; margin-bottom: 0.5rem; }
+    input, textarea {
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid #ddd;
+      border-radius: 0.5rem;
+      font-family: inherit;
+    }
+    button {
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+    button:hover { background: #5a67d8; }
+    .received-list {
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .message-item {
+      background: #f8f9fa;
+      border-radius: 0.5rem;
+      padding: 0.75rem;
+      margin-bottom: 0.5rem;
+      border-left: 4px solid #667eea;
+    }
+    .message-time {
+      font-size: 0.7rem;
+      color: #888;
+      margin-bottom: 0.25rem;
+    }
+    .message-content { word-break: break-word; }
+    .file-link { color: #667eea; text-decoration: none; }
+    .flex-row { display: flex; gap: 1rem; flex-wrap: wrap; }
+    @media (max-width: 640px) {
+      .app { padding: 0.5rem; }
+      .tab { padding: 0.5rem 1rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>📡 JShare</h1>
+    <div class="sub">Offline‑first sharing between devices</div>
+    <div class="status" id="status">⚡ Connecting...</div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="send">📤 Send</button>
+    <button class="tab" data-tab="receive">📥 Receive</button>
+    <button class="tab" data-tab="connect">🔗 Connect</button>
+  </div>
+
+  <div id="sendTab" class="tab-content">
+    <div class="card">
+      <h3>Send to Mobile</h3>
+      <div class="input-group">
+        <label>Link</label>
+        <input type="text" id="linkInput" placeholder="https://...">
+      </div>
+      <div class="input-group">
+        <label>Text</label>
+        <textarea id="textInput" rows="2" placeholder="Plain text"></textarea>
+      </div>
+      <div class="input-group">
+        <label>File</label>
+        <input type="file" id="fileInput">
+      </div>
+      <div class="flex-row">
+        <button id="sendTextBtn">Send Text/Link</button>
+        <button id="sendFileBtn">Send File</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="receiveTab" class="tab-content" style="display:none;">
+    <div class="card">
+      <h3>Received from Mobile</h3>
+      <div id="receivedList" class="received-list">
+        <div class="message-item" style="color:#888;">Nothing received yet</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="connectTab" class="tab-content" style="display:none;">
+    <div class="card">
+      <h3>Connect Mobile App</h3>
+      <p>Scan this QR code with the JShare mobile app:</p>
+      <div class="qr-container">
+        <div id="qrCode"></div>
+        <p id="wsUrlDisplay" style="font-size:0.8rem;"></p>
+      </div>
+      <button id="refreshQrBtn">⟳ Refresh QR</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let ws = null;
+  let wsConnected = false;
+
+  // Tab switching
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const tabId = btn.dataset.tab;
+      document.getElementById('sendTab').style.display = tabId === 'send' ? 'block' : 'none';
+      document.getElementById('receiveTab').style.display = tabId === 'receive' ? 'block' : 'none';
+      document.getElementById('connectTab').style.display = tabId === 'connect' ? 'block' : 'none';
+    });
+  });
+
+  function connectWebSocket() {
+    const wsUrl = `ws://${window.location.host}`;
+    ws = new WebSocket(wsUrl);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: 'register', clientType: 'web' }));
+      document.getElementById('status').innerHTML = '✅ Connected (ready to receive)';
+      wsConnected = true;
+    };
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.type === 'registered') return;
+      addReceivedMessage(msg);
+    };
+    ws.onclose = () => {
+      wsConnected = false;
+      document.getElementById('status').innerHTML = '❌ Disconnected. Restart app.';
+    };
+  }
+
+  function addReceivedMessage(msg) {
+    const receivedDiv = document.getElementById('receivedList');
+    if (receivedDiv.children.length === 1 && receivedDiv.children[0].innerText.includes('Nothing received')) {
+      receivedDiv.innerHTML = '';
+    }
+    let contentHtml = '';
+    if (msg.type === 'text' || msg.type === 'link') {
+      contentHtml = `<strong>${msg.type === 'link' ? '🔗 Link' : '📝 Text'}</strong><br>${escapeHtml(msg.content)}`;
+    } else if (msg.type === 'file') {
+      contentHtml = `<strong>📎 File:</strong> ${msg.filename}<br>
+                     <a href="${msg.content}" download="${msg.filename}" class="file-link">Download file</a>`;
+    }
+    const msgDiv = document.createElement('div');
+    msgDiv.className = 'message-item';
+    msgDiv.innerHTML = `<div class="message-time">${new Date().toLocaleTimeString()}</div>
+                        <div class="message-content">${contentHtml}</div>`;
+    receivedDiv.prepend(msgDiv);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>]/g, function(m) {
+      if (m === '&') return '&amp;';
+      if (m === '<') return '&lt;';
+      if (m === '>') return '&gt;';
+      return m;
+    });
+  }
+
+  async function sendToMobile(type, content, filename = '') {
+    if (!wsConnected) {
+      alert('Not connected to WebSocket.');
+      return;
+    }
+    const res = await fetch('/api/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type, content, filename })
+    });
+    const data = await res.json();
+    if (data.success) {
+      alert(`Sent to ${data.deliveredTo} mobile device(s)`);
+    } else {
+      alert('Error: ' + (data.error || 'unknown'));
+    }
+  }
+
+  document.getElementById('sendTextBtn').onclick = () => {
+    const link = document.getElementById('linkInput').value.trim();
+    const text = document.getElementById('textInput').value.trim();
+    if (link) {
+      sendToMobile('link', link);
+      document.getElementById('linkInput').value = '';
+    } else if (text) {
+      sendToMobile('text', text);
+      document.getElementById('textInput').value = '';
+    } else {
+      alert('Enter a link or some text');
+    }
+  };
+
+  document.getElementById('sendFileBtn').onclick = async () => {
+    const fileInput = document.getElementById('fileInput');
+    if (!fileInput.files.length) {
+      alert('Select a file first');
+      return;
+    }
+    const file = fileInput.files[0];
+    if (file.size > 10 * 1024 * 1024) {
+      alert('File too large (>10MB).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      await sendToMobile('file', e.target.result, file.name);
+      fileInput.value = '';
+    };
+    reader.readAsDataURL(file);
+  };
+
+  async function loadQr() {
+    const res = await fetch('/api/qr');
+    const data = await res.json();
+    document.getElementById('qrCode').innerHTML = `<img src="${data.qr}" class="qr" alt="QR Code">`;
+    document.getElementById('wsUrlDisplay').innerHTML = `WS URL: ${data.wsUrl}`;
+  }
+  document.getElementById('refreshQrBtn').onclick = loadQr;
+  loadQr();
+
+  connectWebSocket();
+</script>
+</body>
+</html>
