@@ -18,24 +18,19 @@
 
 ## 📦 Download
 
-Get the latest installer for your operating system from the [Releases](https://github.com/yourusername/jshare-desktop/releases) page.
+Get the latest installer from the [Releases](https://github.com/Eyobseta/JShare-desktop/releases) page.
 
 | Platform | File |
 |----------|------|
-| Windows | `JShare Setup 1.0.0.exe` |
-| Linux   | `JShare-1.0.0.AppImage` |
-| macOS   | `JShare-1.0.0.dmg` |
+| Linux    | `JShare-1.0.0.AppImage` |
+| Windows  | `JShare Setup 1.0.0.exe` (coming soon) |
+| macOS    | `JShare-1.0.0.dmg` (coming soon) |
 
 ## 🛠️ Installation & Usage
 
-### Windows / macOS
-1. Download the installer and run it.
-2. Follow the setup wizard.
-3. After installation, JShare starts automatically (runs in system tray).
-4. Press `Ctrl+Shift+J` to open the main window.
-5. Connect your mobile device by scanning the QR code.
-
 ### Linux (AppImage)
-```bash
-chmod +x JShare-1.0.0.AppImage
-./JShare-1.0.0.AppImage
+
+1. **Download** the AppImage from the Releases page.
+2. **Make it executable**:
+   ```bash
+   chmod +x JShare-1.0.0.AppImage
