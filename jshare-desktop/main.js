@@ -1,6 +1,12 @@
-const { app, BrowserWindow, globalShortcut, Tray, Menu } = require('electron');
+const { app, BrowserWindow, globalShortcut, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const { startServer } = require('./server');
+
+// Force software rendering to avoid GPU/driver issues
+app.commandLine.appendSwitch('disable-gpu');
+app.commandLine.appendSwitch('disable-software-rasterizer');
+app.disableHardwareAcceleration();
 
 let mainWindow = null;
 let tray = null;
@@ -9,7 +15,7 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1000,
     height: 750,
-    show: false, // start hidden
+    show: true,   // Show window immediately
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -24,7 +30,6 @@ function createWindow() {
     mainWindow = null;
   });
 
-  // Hide window instead of closing when user clicks close button
   mainWindow.on('close', (event) => {
     if (!app.isQuitting) {
       event.preventDefault();
@@ -35,9 +40,22 @@ function createWindow() {
 }
 
 function createTray() {
-  // Use a default icon if you don't have one; we'll create a simple placeholder
-  const iconPath = path.join(__dirname, 'build', 'icon.png');
-  tray = new Tray(iconPath);
+  let iconPath = path.join(__dirname, 'build', 'icon.png');
+  let trayIcon;
+
+  if (fs.existsSync(iconPath)) {
+    trayIcon = nativeImage.createFromPath(iconPath);
+  } else {
+    // Fallback SVG icon
+    const size = 256;
+    const canvas = `<svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
+      <rect width="${size}" height="${size}" fill="#667eea"/>
+      <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="white" font-size="120" font-family="Arial">J</text>
+    </svg>`;
+    trayIcon = nativeImage.createFromDataURL(`data:image/svg+xml;utf8,${encodeURIComponent(canvas)}`);
+  }
+
+  tray = new Tray(trayIcon);
   const contextMenu = Menu.buildFromTemplate([
     { label: 'Show JShare', click: () => { mainWindow.show(); } },
     { label: 'Hide', click: () => { mainWindow.hide(); } },
@@ -56,7 +74,6 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
 
-  // Global shortcut: Ctrl+Shift+J
   const shortcut = 'Ctrl+Shift+J';
   const ret = globalShortcut.register(shortcut, () => {
     if (mainWindow) {
@@ -78,10 +95,8 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-// On macOS, keep app active even when all windows are closed
 app.on('activate', () => {
   if (mainWindow === null) createWindow();
 });
 
-// Flag to know if user wants to quit
 app.isQuitting = false;
