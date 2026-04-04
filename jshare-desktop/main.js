@@ -1,4 +1,9 @@
 const { app, BrowserWindow, globalShortcut, Tray, Menu, nativeImage } = require('electron');
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+  process.exit(0);
+}
 const path = require('path');
 const fs = require('fs');
 const { startServer } = require('./server');
@@ -15,7 +20,7 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1000,
     height: 750,
-    show: true,   // Show window immediately
+    show: false,   // Show window immediately
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
