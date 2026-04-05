@@ -10,17 +10,17 @@ const { startServer } = require('./server');
 
 // Force software rendering to avoid GPU/driver issues
 app.commandLine.appendSwitch('disable-gpu');
-app.commandLine.appendSwitch('disable-software-rasterizer');
 app.disableHardwareAcceleration();
 
 let mainWindow = null;
 let tray = null;
+app.isQuitting = false;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1000,
     height: 750,
-    show: false,   // Show window immediately
+    show: false,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -30,6 +30,10 @@ function createWindow() {
   });
 
   mainWindow.loadURL('http://localhost:3002');
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.hide();
+  });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -51,13 +55,8 @@ function createTray() {
   if (fs.existsSync(iconPath)) {
     trayIcon = nativeImage.createFromPath(iconPath);
   } else {
-    // Fallback SVG icon
-    const size = 256;
-    const canvas = `<svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
-      <rect width="${size}" height="${size}" fill="#667eea"/>
-      <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="white" font-size="120" font-family="Arial">J</text>
-    </svg>`;
-    trayIcon = nativeImage.createFromDataURL(`data:image/svg+xml;utf8,${encodeURIComponent(canvas)}`);
+    // Create a simple 16x16 empty icon as fallback (tray will show blank but works)
+    trayIcon = nativeImage.createEmpty();
   }
 
   tray = new Tray(trayIcon);
@@ -70,28 +69,43 @@ function createTray() {
   tray.setToolTip('JShare – Offline Sharing');
   tray.setContextMenu(contextMenu);
   tray.on('click', () => {
-    mainWindow.isVisible() ? mainWindow.hide() : mainWindow.show();
+    if (mainWindow.isVisible()) {
+      mainWindow.hide();
+    } else {
+      mainWindow.show();
+    }
   });
 }
 
+// App ready
 app.whenReady().then(() => {
   startServer();
   createWindow();
   createTray();
 
-  const shortcut = 'Ctrl+Shift+J';
-  const ret = globalShortcut.register(shortcut, () => {
-    if (mainWindow) {
-      if (mainWindow.isVisible()) {
-        mainWindow.hide();
-      } else {
-        mainWindow.show();
+  // Try multiple shortcuts
+  const shortcuts = ['CmdOrCtrl+Shift+K', 'Alt+Shift+J', 'Ctrl+Alt+J'];
+  let registered = false;
+  for (const shortcut of shortcuts) {
+    registered = globalShortcut.register(shortcut, () => {
+      if (mainWindow) {
+        if (mainWindow.isVisible()) {
+          mainWindow.hide();
+        } else {
+          mainWindow.show();
+          mainWindow.focus();
+        }
       }
+    });
+    if (registered) {
+      console.log(`Shortcut registered: ${shortcut}`);
+      break;
     }
-  });
-  if (!ret) console.log('Shortcut registration failed');
+  }
+  if (!registered) console.error('No shortcut could be registered');
 });
 
+// Global event handlers (outside whenReady)
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
 });
@@ -103,5 +117,3 @@ app.on('window-all-closed', () => {
 app.on('activate', () => {
   if (mainWindow === null) createWindow();
 });
-
-app.isQuitting = false;

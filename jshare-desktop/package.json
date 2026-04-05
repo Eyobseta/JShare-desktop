@@ -29,6 +29,7 @@
       "preload.js",
       "server.js",
       "public/**/*",
+      "build/**/*",
       "node_modules/**/*"
     ],
     "win": {
